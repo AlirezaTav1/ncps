@@ -1,4 +1,4 @@
-# Copyright 2020 Mathias Lechner
+# Copyright 2020-2021 Mathias Lechner
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,14 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+
 from __future__ import absolute_import
 
-from .utils import check_tf_version
-from .ltc_cell import LTCCell
+# TensorFlow or PyTorch implementation must be load separately
 from . import wirings
 from . import datasets
-
-
-check_tf_version()
-__version__ = "1.0.0rc"
-
+__version__ = "2.0.0"
