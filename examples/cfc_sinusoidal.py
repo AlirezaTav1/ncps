@@ -6,7 +6,7 @@ import numpy as np
 import os
 import tensorflow as tf
 import kerasncp as kncp
-from kerasncp.tf import WiredCfcCell, MixedMemoryRNN
+from kerasncp.tf.experimental import WiredCfcCell, MixedMemoryRNN
 
 N = 48
 data_x = np.stack(
