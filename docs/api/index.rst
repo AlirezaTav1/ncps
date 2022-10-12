@@ -6,6 +6,6 @@ API Reference
 .. toctree::
     :titlesonly:
 
-    wirings
     torch
     tensorflow
+    wirings
