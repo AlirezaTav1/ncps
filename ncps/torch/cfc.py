@@ -18,45 +18,7 @@ from torch import nn
 from typing import Optional, Union
 import ncps
 from . import CfCCell
-
-
-class LSTMCell(nn.Module):
-    def __init__(self, input_size, hidden_size):
-        super(LSTMCell, self).__init__()
-        self.input_size = input_size
-        self.hidden_size = hidden_size
-        self.input_map = nn.Linear(input_size, 4 * hidden_size, bias=True)
-        self.recurrent_map = nn.Linear(hidden_size, 4 * hidden_size, bias=False)
-        self.tanh = nn.Tanh()
-        self.sigmoid = nn.Sigmoid()
-        self.init_weights()
-
-    def init_weights(self):
-        for w in self.input_map.parameters():
-            if w.dim() == 1:
-                torch.nn.init.uniform_(w, -0.1, 0.1)
-            else:
-                torch.nn.init.xavier_uniform_(w)
-        for w in self.recurrent_map.parameters():
-            if w.dim() == 1:
-                torch.nn.init.uniform_(w, -0.1, 0.1)
-            else:
-                torch.nn.init.orthogonal_(w)
-
-    def forward(self, inputs, states):
-        output_state, cell_state = states
-        z = self.input_map(inputs) + self.recurrent_map(output_state)
-        i, ig, fg, og = z.chunk(4, 1)
-
-        input_activation = self.tanh(i)
-        input_gate = self.sigmoid(ig)
-        forget_gate = self.sigmoid(fg + 1.0)
-        output_gate = self.sigmoid(og)
-
-        new_cell = cell_state * forget_gate + input_activation * input_gate
-        output_state = self.tanh(new_cell) * output_gate
-
-        return output_state, new_cell
+from .lstm import LSTMCell
 
 
 class CfC(nn.Module):
@@ -76,7 +38,16 @@ class CfC(nn.Module):
     ):
         """Applies a `Closed-form Continuous-time <https://arxiv.org/abs/2106.13898>`_ RNN to an input sequence.
 
-        :param input_size:
+        Examples::
+
+             >>> from ncps.torch import CfC
+             >>>
+             >>> rnn = CfC(20,50)
+             >>> x = torch.randn(2, 3, 20) # (batch, time, features)
+             >>> h0 = torch.zeros(2,50) # (batch, units)
+             >>> output, hn = rnn(x,h0)
+
+        :param input_size: Number of input features
         :param units: Number of hidden units
         :param proj_size: If not None, the output of the RNN will be projected to a tensor with dimension proj_size (i.e., an implict linear output layer)
         :param return_sequences: Whether to return the full sequence or just the last output
@@ -91,7 +62,7 @@ class CfC(nn.Module):
 
         super(CfC, self).__init__()
         self.input_size = input_size
-        self.wiring_or_hidden_size = units
+        self.wiring_or_units = units
         self.proj_size = proj_size
         self.batch_first = batch_first
         self.return_sequences = return_sequences
@@ -105,20 +76,20 @@ class CfC(nn.Module):
                 raise ValueError(f"Cannot use backbone_layers in wired mode")
             if backbone_dropout is not None:
                 raise ValueError(f"Cannot use backbone_dropout in wired mode")
-            # self.rnn_cell = WiredCfCCell(input_size, wiring_or_hidden_size)
+            # self.rnn_cell = WiredCfCCell(input_size, wiring_or_units)
             self.wiring = units
-            self.hidden_size = self.wiring.units
+            self.state_size = self.wiring.units
             self.output_size = self.wiring.output_dim
         else:
             self.wired_false = True
             backbone_units = 128 if backbone_units is None else backbone_units
             backbone_layers = 1 if backbone_layers is None else backbone_layers
             backbone_dropout = 0.0 if backbone_dropout is None else backbone_dropout
-            self.hidden_size = units
-            self.output_size = self.hidden_size
+            self.state_size = units
+            self.output_size = self.state_size
             self.rnn_cell = CfCCell(
                 input_size,
-                self.wiring_or_hidden_size,
+                self.wiring_or_units,
                 mode,
                 activation,
                 backbone_units,
@@ -127,7 +98,7 @@ class CfC(nn.Module):
             )
         self.use_mixed = mixed_memory
         if self.use_mixed:
-            self.lstm = LSTMCell(input_size, self.hidden_size)
+            self.lstm = LSTMCell(input_size, self.state_size)
 
         if proj_size is None:
             self.fc = nn.Identity()
@@ -154,9 +125,9 @@ class CfC(nn.Module):
         batch_size, seq_len = input.size(batch_dim), input.size(seq_dim)
 
         if hx is None:
-            h_state = torch.zeros((batch_size, self.hidden_size), device=device)
+            h_state = torch.zeros((batch_size, self.state_size), device=device)
             c_state = (
-                torch.zeros((batch_size, self.hidden_size), device=device)
+                torch.zeros((batch_size, self.state_size), device=device)
                 if self.use_mixed
                 else None
             )
