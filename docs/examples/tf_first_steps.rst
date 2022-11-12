@@ -14,13 +14,14 @@ In this tutorial we will build small NCP model based on the LTC neuron model and
     from tensorflow import keras
     from ncps import wirings
     from ncps.tf import LTC
-    import matplotlib.pyplot as plt
-    import seaborn as sns
 
 Generating synthetic sinusoidal training data
 ---------------------------------------------------
 
 .. code-block:: python
+
+    import matplotlib.pyplot as plt
+    import seaborn as sns
 
     N = 48 # Length of the time-series
     # Input feature is a sine and a cosine wave
@@ -105,7 +106,7 @@ Draw the wiring diagram of the network
 
     sns.set_style("white")
     plt.figure(figsize=(6, 4))
-    legend_handles = wiring.draw_graph(draw_labels=True)
+    legend_handles = wiring.draw_graph(draw_labels=True, neuron_colors={"command": "tab:cyan"})
     plt.legend(handles=legend_handles, loc="upper center", bbox_to_anchor=(1, 1))
     sns.despine(left=True, bottom=True)
     plt.tight_layout()
